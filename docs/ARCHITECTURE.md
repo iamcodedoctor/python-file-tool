@@ -69,7 +69,8 @@ Use frozen dataclasses with these fields:
 | Model | Fields |
 | --- | --- |
 | `Entry` | `name: str`, `path: Path`, `kind: EntryType`, `extension: str \| None`, `size_bytes: int \| None`, `modified_at: datetime`, `mode: int \| None`, `uid: int \| None`, `gid: int \| None` |
-| `FileDetails` | All `Entry` fields through inheritance, plus `accessed_at: datetime \| None`, `created_at: datetime \| None`, `is_symlink: bool`, `link_target: str \| None` |
+| `FileDetails` | All `Entry` fields through inheritance, plus `accessed_at: datetime \| None`, `created_at: datetime \| None`, `is_symlink: bool`, `link_target: str \| None`, `directory_summary: DirectorySummary \| None` |
+| `DirectorySummary` | `size_bytes: int`, `file_count: int`, `directory_count: int`, `skipped_count: int` |
 
 Use timezone-aware UTC datetimes, byte counts for regular files, the final
 suffix (including its leading dot) for regular-file extensions, and POSIX
@@ -91,6 +92,17 @@ it on exhaustion, error, or `close()`. Callers stopping early should use
 `contextlib.closing(pft.iter_files(...))`. `list_files` consumes the iterator
 and sorts by the exact entry name using Python's case-sensitive string order.
 An unreadable directory or an entry metadata failure aborts the listing.
+
+`get_file_details(path)` includes a summary when the final path component
+is a real directory. It scans descendants using directory iteration and
+file metadata. It counts regular-file paths, including hidden and
+hard-linked names, and sums their logical byte sizes. Its directory count
+includes opened subfolders and excludes the root. Skip symlinks, junctions,
+and special files. The scan can cross mount points and visits each
+directory identity once when the filesystem provides an identity.
+The summary counts descendant paths skipped due to permissions or
+disappearance. An unreadable root raises the native error. The entry's own
+`size_bytes` remains `None` for directories.
 
 ### Errors
 
@@ -124,18 +136,21 @@ Both the installed entry point and `python -m pft` use
 Use a single `argparse` parser. Map exact operation tokens to a dispatch
 choice, then validate the number of operations, operand counts, and
 modifier compatibility before calling the public operation. Treat `-la` and
-`-lah` as whole flags. Support `--` before positional operands that start with
-a hyphen. The shell supplies quoted paths as single arguments.
+`-lah` as whole flags. The exact shortcuts `-lat`, `-laht`, and `-fdt`
+combine their corresponding operation with `-t`. Support `--` before
+positional operands that start with a hyphen. The shell supplies quoted
+paths as single arguments.
 
 | Operation | Operands | Modifier | Library call |
 | --- | --- | --- | --- |
-| `-l`, `-la`, `-lah` | Optional directory, default `.` | `--hidden` | `list_files` |
+| `-l` | Optional directory, default `.` | `--hidden` | `list_files` |
+| `-la`, `-lah` | Optional directory, default `.` | `--hidden`, `-t` | `list_files` |
 | `-cf` | File path | | `create_file` |
 | `-cd` | Directory path | `--parents` | `create_directory` |
 | `-rn` | Source, new name | | `rename` |
 | `-cp` | Source, destination | | `copy` |
 | `-mv` | Source, destination | | `move` |
-| `-fd` | Entry path | | `get_file_details` |
+| `-fd` | Entry path | `-t` | `get_file_details` |
 
 Help and version are informational invocations. Every other invocation
 requires exactly one operation, including when the same flag is repeated.
@@ -145,14 +160,20 @@ errors use status 1, including invalid rename names and partial operations.
 Only the CLI boundary handles arguments, output and exit status.
 
 `output.py` formats plain text from public models. Basic listing prints one
-name per line. Detailed listing adds type, size, modification time, extension
-and available permission or ownership fields. Use integer bytes for `-la`,
-IEC units for `-lah`, and both raw and human-readable size for `-fd` when
-available. Use ISO 8601 UTC timestamps and a consistent unavailable marker in
-detailed output. Escape line breaks and other terminal control characters in
-displayed paths and names. An empty listing emits no rows. Mutations print
-the resulting path after success. Partial failures identify the affected
-paths and stage in the error message.
+name per line. Aligned column headings in detailed listings identify the
+name, type, size, modification time, extension, octal permissions, UID and
+GID. Use integer bytes for `-la`, IEC units for `-lah`, and both raw and
+human-readable size for `-fd` when available. Use ISO 8601 UTC timestamps.
+Detailed listings show a dash for unavailable values. File details omit
+unavailable fields. The `-t` option draws borders around detailed
+listings and presents file details in a bordered Field/Value table.
+Folder details display the tree totals in both formats. An incomplete scan
+displays the partial totals and skipped path count, reports the error on
+stderr and exits with status 1.
+Escape line breaks and other terminal control characters in displayed
+paths and names. An empty listing emits no rows. Mutations print the
+resulting path after success. Partial failures identify the affected paths
+and stage in the error message.
 
 ## Filesystem operations
 
@@ -199,9 +220,10 @@ paths and stage in the error message.
 
 Use `lstat`-style checks wherever final links count as entries. On Windows,
 classify a mount-point reparse tag (`stat.IO_REPARSE_TAG_MOUNT_POINT`) as
-`junction` using `st_reparse_tag`. This works on the Python 3.10 baseline
-and keeps junctions out of recursive traversal. Explicit directory listings
-require a real directory at the final path component.
+`junction` using `st_reparse_tag`. Treat other reparse entries exposed by
+the OS as `other` after checking for symlinks. Explicit directory listings
+require a real directory at the final path component. File details can
+report the stored target of a junction or symbolic link when readable.
 Intermediate path components use the host's normal resolution rules. PFT
 is not a filesystem sandbox. Concurrent changes to the source or its parent
 paths can invalidate validation and cleanup checks. The portable Python

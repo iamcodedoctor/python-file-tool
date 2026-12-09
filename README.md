@@ -4,7 +4,7 @@ A lightweight, cross-platform filesystem toolkit for the command line and Python
 
 PFT provides a consistent way to perform everyday file and directory operations across Windows, Linux and macOS, without relying on shell-specific commands or external executables. It is designed to be both a standalone CLI and a reusable Python library.
 
-> **Project status:** Early development. The commands and APIs below describe the planned initial release; they may not yet be implemented. PyPI distribution name and cross-platform compatibility are pending verification.
+> **Project status:** Directory listing and metadata inspection are available. File creation, rename, copy and move are planned. PyPI distribution name and cross-platform compatibility are pending verification.
 
 ## Features
 
@@ -19,7 +19,7 @@ PFT provides a consistent way to perform everyday file and directory operations 
 
 ## Requirements
 
-- Python 0 or later.
+- Python 3.10 or later.
 - [uv](https://docs.astral.sh/uv/) for development or optional tool installation.
 - Windows, Linux or macOS (target platforms). Other Python-capable operating systems may work where the required filesystem APIs are available.
 
@@ -65,12 +65,14 @@ The following commands describe the intended interface for the initial release.
 | `pft -l [PATH]` | List immediate files and directories. Defaults to the current directory. |
 | `pft -la [PATH]` | Display a detailed listing, one entry per row. |
 | `pft -lah [PATH]` | Display a detailed listing with human-readable file sizes. |
+| `pft -lat [PATH]`, `pft -laht [PATH]` | Display a detailed listing in a bordered table. |
 | `pft -cf PATH` | Create an empty file without overwriting an existing file. |
 | `pft -cd PATH` | Create a directory. |
 | `pft -rn SOURCE NEW_NAME` | Rename a file or directory in its existing parent directory. |
 | `pft -cp SOURCE DESTINATION` | Copy a file or directory. |
 | `pft -mv SOURCE DESTINATION` | Move a file or directory. |
-| `pft -fd PATH` | Display available filesystem metadata. |
+| `pft -fd PATH` | Display available filesystem metadata and include totals for directories. |
+| `pft -fd -t PATH`, `pft -fdt PATH` | Display available filesystem metadata in a bordered table. |
 | `pft --help` | Show usage and available options. |
 | `pft --version` | Show the installed version. |
 
@@ -81,6 +83,7 @@ pft -l
 pft -l ./documents
 pft -la ./documents
 pft -lah ./documents
+pft -laht ./documents
 pft -l --hidden
 ```
 
@@ -118,10 +121,17 @@ When the destination is an existing directory, the source is placed inside it. O
 
 ```sh
 pft -fd projects/demo/summary.md
+pft -fd -t projects/demo/summary.md
+pft -fdt ./documents
 pft -fd "C:\\Users\\Public\\Documents"
 ```
 
-Quote paths containing spaces. Available metadata varies by operating system and filesystem; unsupported fields are reported as unavailable.
+Quote paths containing spaces. File details show the fields available for the entry on your operating system and filesystem.
+
+For folders, file details sum the logical sizes of regular files and count
+files and subfolders. The scan includes hidden entries and skips symlinks
+and junctions. If a descendant is unreadable, PFT reports partial totals
+and exits with status 1.
 
 ## Python API
 
@@ -143,6 +153,9 @@ for entry in list_files("./documents"):
 
 details = get_file_details("./documents/report.pdf")
 print(details)
+
+summary = get_file_details("./documents").directory_summary
+print(summary)
 ```
 
 ### Filesystem operations
@@ -159,7 +172,7 @@ move("workspace/backup.txt", "workspace/archive.txt")
 
 ### Large directories
 
-Use the planned lazy iteration API to avoid materializing every entry at once:
+Use lazy iteration to avoid materializing every entry at once:
 
 ```python
 from contextlib import closing
@@ -170,7 +183,7 @@ with closing(iter_files("./documents")) as entries:
         print(entry.name)
 ```
 
-The planned iterator exposes `close()` so callers can release resources even when iteration ends early. Final API signatures, result types and exceptions will be documented as implementation progresses.
+The iterator closes automatically when exhausted or on error. Use `closing()` or call `close()` when stopping early. See the [architecture](docs/ARCHITECTURE.md) for API signatures, result types and exceptions.
 
 ### Framework integration
 
@@ -181,6 +194,7 @@ from fastapi import FastAPI
 from pft import list_files
 
 app = FastAPI()
+
 
 @app.get("/files")
 def get_files():
@@ -266,11 +280,11 @@ Implement one phase at a time, keep changes focused, add relevant tests, run val
 
 ## Roadmap
 
-- [ ] Repository planning and architecture
-- [ ] Package initialization and CLI entry point
+- [x] Repository planning and architecture
+- [x] Package initialization and CLI entry point
 - [ ] Shared data models, exceptions and path handling
-- [ ] Directory listing and lazy iteration
-- [ ] File metadata inspection
+- [x] Directory listing and lazy iteration
+- [x] File metadata inspection
 - [ ] File and directory creation
 - [ ] Rename operations
 - [ ] Copy operations

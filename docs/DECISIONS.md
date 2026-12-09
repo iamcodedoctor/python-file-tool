@@ -15,7 +15,7 @@ each decision will be validated.
 | D07 | Leave a failed transfer's destination in place and report the stage. | Automatic removal could discard useful data or entries added externally. Cross-device moves remove the source only after a complete copy, and a removal failure can leave source entries and the finished destination. Crash recovery and transactional rollback are outside the initial scope. |
 | D08 | Treat `-la` and `-lah` as PFT modes. Keep the documented vocabulary. | `--hidden` opts into dot names and Windows hidden attributes. `--parents` belongs to directory creation in the initial CLI. The proposed library signature supports `parents=True` for file creation, with the corresponding CLI flag deferred. |
 | D09 | Apply suffix preservation to regular files only. | Preserve only the final suffix when the new name has none. Reject trailing dots or spaces on new names for predictable Windows behavior. Reject same-entry and case-insensitive alias collisions, so case-only renames on case-insensitive filesystems require a distinct intermediate name. Extension removal is deferred. |
-| D10 | Keep basic and detailed output plain text. | Sort by exact names across locales. Represent absent metadata with `None` in the library and a placeholder in the CLI. Format human-readable sizes only in presentation. JSON is deferred. |
+| D10 | Keep CLI output plain text, with optional borders for detailed output. | Sort by exact names across locales. Represent absent metadata with `None` in the library, a dash in detailed listings, and omitted fields in file details. Format human-readable sizes only in presentation. JSON is deferred. |
 
 ## Platform constraints and assumptions
 

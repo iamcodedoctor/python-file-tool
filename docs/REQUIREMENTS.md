@@ -75,6 +75,8 @@ Directory size shall not be represented as total recursive content size.
 The `-la` flag means detailed listing in PFT. It does not inherit the exact semantics of Unix `ls -la`.
 
 Use an explicit `--hidden` option to include hidden entries.
+Align the columns and include headings. Use `-la -t` or `-lat` for a
+bordered table.
 
 ### 3.3 Human-Readable Listing
 
@@ -83,7 +85,8 @@ Commands:
 - `pft -lah`
 - `pft -lah PATH`
 
-Use the same detailed listing with human-readable sizes.
+Use the same detailed listing with human-readable sizes. Use `-lah -t`
+or `-laht` for a bordered table.
 
 Examples:
 
@@ -195,7 +198,8 @@ Behavior:
 
 Command:
 
-`pft -fd PATH`
+- `pft -fd PATH`
+- `pft -fd -t PATH` or `pft -fdt PATH` for a bordered table
 
 Return available filesystem metadata, including:
 
@@ -212,11 +216,19 @@ Return available filesystem metadata, including:
 - Symbolic link target when available
 - Permissions and ownership when supported
 
-Unsupported metadata must be represented as unavailable.
+Omit unavailable fields in either CLI format. The library represents
+unavailable optional metadata with `None`.
 
 Do not use POSIX ctime as a universal creation timestamp.
 
 Do not automatically read file contents or calculate file hashes.
+
+Folder details report the combined logical size of regular files and the
+number of files and subfolders. Include hidden entries and count each
+regular-file path, including hard-linked names. Skip symlinks, junctions,
+and special files. If descendant paths cannot be inspected, report any
+available totals as incomplete and exit with status 1. For other entry
+types, file details inspect only the given path.
 
 ## 10. Proposed Public Python API
 
@@ -282,7 +294,7 @@ Directory iteration should have a lazy, resource-safe alternative for large dire
 - Dry-run support
 - Directory tree visualization
 - Recursive file search
-- Directory disk usage
+- Allocated directory disk usage
 - File checksums
 - File comparison
 - Multiple-source copying and moving

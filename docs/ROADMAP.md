@@ -1,6 +1,6 @@
 # PFT implementation roadmap
 
-Phases 0 and 1 are complete. Phases 2–6 are planned work.
+Phases 0–2 are complete. Phases 3–6 are planned work.
 Read the [requirements](REQUIREMENTS.md), [architecture](ARCHITECTURE.md) and
 [decisions](DECISIONS.md) before beginning implementation.
 
@@ -65,6 +65,16 @@ and exit with status 1. Filesystem implementation begins in Phase 2.
 - The lazy iterator releases the directory handle on exhaustion, on
   failure and on explicit close. Unreadable paths and other operational
   failures exit 1 and go to stderr through the CLI.
+
+**Verified on Windows with Python 3.10.22.** 52 pytest cases passed,
+including the Windows hidden attribute, junction metadata and drive-relative
+paths. Two real symlink tests were skipped because Windows denied symlink
+creation for the current account. Tests with controlled link metadata cover
+symlink classification and readable and unavailable targets. Both Ruff
+checks passed.
+
+`-fd` includes a recursive folder summary when given a directory.
+Allocated disk usage remains a future feature.
 
 ## Phase 3 — Creation and rename
 
